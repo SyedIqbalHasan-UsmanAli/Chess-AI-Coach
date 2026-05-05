@@ -1,0 +1,383 @@
+{
+  "name": "Clone - Chess AI Coach - Workflow 1 - Analysis & Strategy",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "5d43d016-2402-411e-8246-04644b1b63b2",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "cefdd69e-9319-46c7-b32b-d8e1be8a69fd",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -2048,
+        96
+      ],
+      "webhookId": "5d43d016-2402-411e-8246-04644b1b63b2"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "username",
+              "value": "={{ $json.body.username || $json.query.username }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d094517-8314-47b7-8765-d023bc13f1e1",
+      "name": "Set Username",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        -1824,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.chess.com/pub/player/{{ $json.username }}/games/archives",
+        "options": {}
+      },
+      "id": "fa884798-9367-4ecf-8fc6-e4801b9d3acb",
+      "name": "Get Game Archives",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -1600,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const archives = $input.first().json.archives || [];\nif (archives.length === 0) throw new Error('No games found');\nconst latest = archives[archives.length-1];\nreturn [{ json: { username: $json.username, pgnUrl: latest + '/pgn' } }];"
+      },
+      "id": "7a061fb6-e169-4920-85ef-53f3f3bcaf60",
+      "name": "Pick Latest PGN URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1376,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.pgnUrl }}",
+        "options": {}
+      },
+      "id": "d005adab-f83d-4a5d-960b-290c3070d91c",
+      "name": "Fetch PGN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -1152,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "prompt": "=You are an expert chess coach and professional HTML report writer.\n\nThe chess player's username is: {{$json.username || \"melonhusk2050\"}}\n\nHere is the complete analysis:\n\n=== FULL ANALYSIS ===\n{{ $json.output || $json.text || $json }}\n=== END OF ANALYSIS ===\n\nCreate a beautiful, modern, self-contained HTML report for this player.\n\nSTRICT REQUIREMENTS:\n- Use the username \"{{$json.username || \"melonhusk2050\"}}\" in the main title\n- Title must be exactly: \"Chess Strategy Report for {{$json.username || \"melonhusk2050\"}}\"\n- Extract current ratings (Rapid, Blitz, Bullet) from the analysis if available\n- Use today's date for \"Date of Report\"\n- Return **ONLY** the complete HTML code. No explanations, no markdown, no ```html blocks.\n\nInclude these sections:\n1. Header with big title and ratings summary\n2. Strengths (green cards)\n3. Weaknesses (orange/red cards)\n4. Recommended Playing Strategy (style + openings for White/Black)\n5. Actionable Insights\n6. 30-Day Improvement Focus\n7. Motivational closing note\n\nUse Tailwind CSS via CDN. Make it visually appealing with chess emojis ♟️♔♕."
+      },
+      "id": "2c468117-57de-4218-90b8-4e80aaa9e0ba",
+      "name": "Generate HTML Report",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "melonhusk2050@gmail.com",
+        "toEmail": "melonhusk2050@gmail.com",
+        "subject": "=Chess Strategy Report for {{ $json.body.username || $json.query.username }}",
+        "html": "=={{ $json.text ? $json.text.replace(/```(html)?\\s*/g, '').trim() : $json.output || $json }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "replyTo": ""
+        }
+      },
+      "id": "e6fc3472-cb2e-4139-b9aa-1c3f213b0447",
+      "name": "Send Report Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "9Dgm9g0dY876SNoj",
+          "name": "SMTP account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -272,
+        320
+      ],
+      "id": "44b4fad7-8c58-4b11-97e1-3dc79e95721e",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "cPpuKZwumBy971Xm",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -864,
+        336
+      ],
+      "id": "d8c5bd1e-7a27-4ff0-be31-da43334148c0",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "cPpuKZwumBy971Xm",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "agent": "openAiFunctionsAgent",
+        "text": "=You are the Chess AI Coach - Master Strategist.\n\nHere is the player data:\n\nPlayer Username: {{$json.username}}\n\nRecent Games (PGN - last 4 games only):\n{{$json.pgn}}\n\nYou also have access to the \"Get_Player_Stats\" tool.\n\n### Mandatory Steps:\n1. Call the \"Get_Player_Stats\" tool first to get current ratings.\n2. Analyze the PGN games + stats.\n3. Produce a full strategy report.\n\n### Final Output Format (Markdown):\n\n**Player Overview**\n- Player Username: {{$json.username}}\n- Current ratings...\n- Recent form...\n- Playing style...\n\n**Key Strengths**\n...\n\n**Key Weaknesses**\n...\n\n**Recommended Playing Style**\n...\n\n**Actionable Insights & 30-Day Training Plan**\n...\n\nAlways use the real username. Be detailed and professional.",
+        "options": {}
+      },
+      "id": "b85201da-5a96-46a7-8cba-54d76c6ec8ae",
+      "name": "Tactics Specialist Agent (Uses External Tool)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1,
+      "position": [
+        -704,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://melonhusklearn.app.n8n.cloud/webhook-test/webhook/chess-training-plan",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "analysis",
+              "value": "={{ $json }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eb03c965-57ce-4a95-8442-582ed3450601",
+      "name": "Trigger Workflow 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json || {};\n\n// Handle both direct pgn and wrapped data\nlet username = input.username || \"melonhusk2050\";\nlet pgnText = input.pgn || input.data || \"\";\n\n// Clean and split games\nconst games = pgnText\n  .split(/\\[Event \"Live Chess\"\\]/i)\n  .filter(game => game.trim().length > 10); // Remove empty entries\n\n// Keep only the most recent 4 games\nconst recentGames = games.slice(-4);\n\nlet finalPgn = recentGames.join('\\n\\n[Event \"Live Chess\"]');\n\nif (games.length > 4) {\n  finalPgn = \"[Event \\\"Live Chess\\\"]\" + finalPgn + \n    \"\\n\\n... (older games truncated to fit context window)\";\n}\n\nreturn [{\n  json: {\n    username: username,\n    pgn: finalPgn,\n    gameCount: games.length,\n    recentGamesCount: recentGames.length,\n    note: \"Only the most recent 4 games are included for analysis.\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -928,
+        96
+      ],
+      "id": "15f7ce5e-7b89-4b68-ad1d-f75215c604c0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.chess.com/pub/player/melonhusk2050/stats",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -608,
+        368
+      ],
+      "id": "23833f4c-3fa0-4847-8b8b-1c5d961a24e7",
+      "name": "Get_Player_Stats"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Username",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Username": {
+      "main": [
+        [
+          {
+            "node": "Get Game Archives",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Game Archives": {
+      "main": [
+        [
+          {
+            "node": "Pick Latest PGN URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Latest PGN URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch PGN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch PGN": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate HTML Report": {
+      "main": [
+        [
+          {
+            "node": "Send Report Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Trigger Workflow 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate HTML Report",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tactics Specialist Agent (Uses External Tool)": {
+      "main": [
+        [
+          {
+            "node": "Generate HTML Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Tactics Specialist Agent (Uses External Tool)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Tactics Specialist Agent (Uses External Tool)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get_Player_Stats": {
+      "ai_tool": [
+        [
+          {
+            "node": "Tactics Specialist Agent (Uses External Tool)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ffcf707a-b82a-405f-9216-5c2fdfb7e450",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ee7aca14664584a15e9c350aaf4d164bc9ee3b073331e078b5726c8d5853e216"
+  },
+  "id": "Kikzd4saaOvWltJR",
+  "tags": []
+}

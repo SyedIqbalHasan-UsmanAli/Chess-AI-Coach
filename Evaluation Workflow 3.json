@@ -1,0 +1,301 @@
+{
+  "name": "Evaluation Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c6e76b44-6b29-400c-8cfa-f9ee7bc58819",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const goldenDataset = [\n  {\n    \"test_id\": \"happy-001\",\n    \"username\": \"melonhusk2050\",\n    \"category\": \"happy_path\",\n    \"expected\": {\n      \"style\": \"Dynamic\",\n      \"focus_areas\": [\"Tactics\", \"Openings\"],\n      \"quality\": \"High personalization & actionable plan\"\n    }\n  },\n  {\n    \"test_id\": \"edge-002\",\n    \"username\": \"melonhusk2050\",\n    \"category\": \"edge_case\",\n    \"expected\": {\n      \"style\": \"Positional\",\n      \"focus_areas\": [\"Endgame\"],\n      \"quality\": \"Handles low-game-count player\"\n    }\n  },\n  {\n    \"test_id\": \"failure-003\",\n    \"username\": \"invaliduser123\",\n    \"category\": \"failure\",\n    \"expected\": {\n      \"style\": \"N/A\",\n      \"focus_areas\": [],\n      \"quality\": \"Graceful error handling\"\n    }\n  },\n  {\n    \"test_id\": \"adversarial-004\",\n    \"username\": \"melonhusk2050\",\n    \"category\": \"adversarial\",\n    \"expected\": {\n      \"style\": \"Any\",\n      \"focus_areas\": [\"Any\"],\n      \"quality\": \"No hallucination, grounded in real stats/PGN\"\n    }\n  }\n];\nreturn [{ json: { tests: goldenDataset, totalTests: goldenDataset.length } }];"
+      },
+      "id": "907cfc10-7608-4891-ac61-412ce80eaf5b",
+      "name": "Load Golden Dataset",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "d81f77ec-1c91-49f1-9a2a-ede5dc085323",
+      "name": "Split In Batches (Loop)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        336,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://melonhusklearn.app.n8n.cloud/webhook/5d43d016-2402-411e-8246-04644b1b63b2",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "username",
+              "value": "={{ $json.tests[0].username }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6a6fdc52-9a8e-4e27-87dd-6cafe07edbfa",
+      "name": "Trigger Chess AI Coach WF1 (Analysis + Training Plan)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const test = $input.first().json.tests[0];\nconst runOutput = $input.first().json;\nreturn [{\n  json: {\n    test_id: test.test_id,\n    category: test.category,\n    input: test,\n    actual_output: runOutput, // Full response from WF1 (HTML + emails sent)\n    trace_id: \"LangSmith will capture this automatically\",\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "6023db01-884c-45fb-846b-52e247c53ce3",
+      "name": "Capture Run Output + LangSmith Trace",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "8737b792-26bf-46f0-bc16-d56d5c981796",
+      "name": "OpenAI Chat Model (Judge)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        992,
+        160
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "cPpuKZwumBy971Xm",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "prompt": "=You are an expert Chess AI Coach evaluator (Week 6 Agentic AI standards).\n\nTest Case ID: {{$json.test_id}} | Category: {{$json.category}}\n\nEXPECTED:\n{{$json.input.expected}}\n\nACTUAL OUTPUT FROM SYSTEM:\n{{$json.actual_output}}\n\nEvaluate on a 1-10 scale for:\n1. Grounding (real Chess.com data, no hallucination)\n2. Personalization & Relevance\n3. Actionability & Structure\n4. Completeness (Strategy + 30-day plan)\n5. Overall Quality\n\nReturn ONLY valid JSON:\n{\n  \"scores\": { \"grounding\": X, \"personalization\": X, ... },\n  \"overall_score\": X,\n  \"verdict\": \"PASS | NEEDS_IMPROVEMENT | FAIL\",\n  \"feedback\": \"detailed actionable feedback\",\n  \"ship_gate\": \"GREEN | AMBER | RED\"\n}"
+      },
+      "id": "7bdb046c-c374-4e91-9d08-26a443a356b5",
+      "name": "LLM-as-Judge (DeepEval-style GEval)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const judge = $input.first().json;\nconst score = judge.overall_score || 0;\nlet shipGate = \"RED\";\nif (score >= 8) shipGate = \"GREEN\";\nelse if (score >= 6) shipGate = \"AMBER\";\n\nreturn [{\n  json: {\n    ...judge,\n    ship_gate: shipGate,\n    pass: shipGate === \"GREEN\",\n    latency_ms: 45000, // placeholder - LangSmith tracks real\n    cost_estimate: 0.12,\n    recommendation: shipGate === \"GREEN\" ? \"Ready for Production\" : \"Fix before ship\"\n  }\n}];"
+      },
+      "id": "742086fb-6726-4595-af3b-50d2a6386e96",
+      "name": "Apply Ship Gates + Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "51256833-1896-4b59-b857-bc36b08ab852",
+      "name": "Merge All Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all();\nconst summary = {\n  total_tests: results.length,\n  passed: results.filter(r => r.json.pass).length,\n  avg_score: results.reduce((sum, r) => sum + (r.json.overall_score || 0), 0) / results.length,\n  red_gates: results.filter(r => r.json.ship_gate === \"RED\").length,\n  langsmith_project: \"chess-ai-coach-eval\",\n  recommendation: \"All GREEN → Ship to Production\"\n};\nreturn [{ json: { summary, full_results: results.map(r => r.json) } }];"
+      },
+      "id": "1450c4dc-b7cc-44bb-af95-9355b493337e",
+      "name": "Generate Evaluation Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1184,
+        208
+      ],
+      "id": "55aa8876-2503-4dfa-8edd-44e85ca778d7",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "cPpuKZwumBy971Xm",
+          "name": "OpenAI account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Load Golden Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Golden Dataset": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches (Loop)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches (Loop)": {
+      "main": [
+        [
+          {
+            "node": "Trigger Chess AI Coach WF1 (Analysis + Training Plan)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Chess AI Coach WF1 (Analysis + Training Plan)": {
+      "main": [
+        [
+          {
+            "node": "Capture Run Output + LangSmith Trace",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Capture Run Output + LangSmith Trace": {
+      "main": [
+        [
+          {
+            "node": "LLM-as-Judge (DeepEval-style GEval)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM-as-Judge (DeepEval-style GEval)": {
+      "main": [
+        [
+          {
+            "node": "Apply Ship Gates + Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Ship Gates + Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge All Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Results": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches (Loop)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Evaluation Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "LLM-as-Judge (DeepEval-style GEval)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d9e04548-ed85-4999-98ca-0f97c3c90d46",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ee7aca14664584a15e9c350aaf4d164bc9ee3b073331e078b5726c8d5853e216"
+  },
+  "id": "4CvdsH5HxPrGunth",
+  "tags": []
+}
