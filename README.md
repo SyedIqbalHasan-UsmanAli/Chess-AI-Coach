@@ -1,4 +1,4 @@
-Chess AI Coach – Automated Analysis & Training System - Upgrade
+Chess AI Coach – Automated Analysis & Training System - Main
 
 An automated, two‑stage chess coaching system built in n8n that analyzes real Chess.com data, generates a professional strategy report, and produces a personalized 30‑day training plan.
 
